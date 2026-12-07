@@ -1,5 +1,11 @@
 # @aliou/pi-utils-settings
 
+## 0.24.3
+
+### Patch Changes
+
+- 002eb81: Fix `SectionedSettings.render` against pi-tui's `readonly string[]` render output and track current Pi dev dependencies.
+
 ## 0.24.2
 
 ### Patch Changes

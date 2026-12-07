@@ -230,13 +230,14 @@ export class SectionedSettings implements Component {
     this.submenuComponent?.invalidate?.();
   }
 
-  render(width: number): string[] {
-    const lines = this.submenuComponent
+  render(width: number): readonly string[] {
+    const rendered = this.submenuComponent
       ? this.submenuComponent.render(width)
       : this.renderMainList(width);
     // The main list manages its own height via the flex layout when
     // contentHeight is set; this pads what does not (submenus, empty
     // filter results) so the panel still totals contentHeight lines.
+    const lines = [...rendered];
     for (let i = lines.length; i < this.contentHeight; i++) {
       lines.push("");
     }

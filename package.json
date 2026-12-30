@@ -42,6 +42,9 @@
     "version": "changeset version",
     "release": "pnpm changeset publish"
   },
+  "dependencies": {
+    "@aliou/pi-utils-ui": "^0.6.1"
+  },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=1.4.0 <2",
     "ts-json-schema-generator": ">=2.4.0 <3"

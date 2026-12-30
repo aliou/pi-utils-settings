@@ -7,13 +7,14 @@ settings:
 importers:
 
   .:
+    dependencies:
+      '@aliou/pi-utils-ui':
+        specifier: ^0.6.1
+        version: 0.6.1(@earendil-works/pi-tui@1.8.0)
     devDependencies:
       '@aliou/biome-plugins':
         specifier: ^0.18.1
         version: 0.18.1(@biomejs/biome@2.6.4)
-      '@aliou/pi-utils-ui':
-        specifier: ^0.6.1
-        version: 0.6.1(@earendil-works/pi-tui@1.8.0)
       '@biomejs/biome':
         specifier: ^2.6.4
         version: 2.6.4

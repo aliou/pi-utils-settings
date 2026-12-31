@@ -68,7 +68,9 @@ describe("registerSettingsCommand", () => {
       } else if (state === "untrusted") {
         expect(rendered).toContain("Project not trusted");
         expect(rendered).toContain("Settings in project.json are ignored.");
-        expect(rendered).toContain("Use /trust and restart Pi to apply them.");
+        expect(rendered).toContain(
+          "Use /trust in that project folder and restart Pi to apply them.",
+        );
       } else {
         expect(rendered).toContain("Feature");
       }

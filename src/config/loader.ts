@@ -139,15 +139,7 @@ export interface VersionedConfig {
   version?: number | string;
 }
 
-/**
- * Walk up from cwd to find the project root (.pi directory).
- * Stops at home directory.
- * Returns the path to .pi/extensions/{name}.json, or null if no .pi found.
- */
-function findLocalConfigPath(
-  extensionName: string,
-  cwd: string,
-): string | null {
+function findProjectRoot(cwd: string): string {
   let dir = resolve(cwd);
   const home = homedir();
 
@@ -157,7 +149,7 @@ function findLocalConfigPath(
 
     const piDir = resolve(dir, ".pi");
     if (existsSync(piDir) && statSync(piDir).isDirectory()) {
-      return resolve(piDir, `extensions/${extensionName}.json`);
+      return dir;
     }
 
     const parent = resolve(dir, "..");
@@ -165,7 +157,7 @@ function findLocalConfigPath(
     dir = parent;
   }
 
-  return null;
+  return resolve(cwd);
 }
 
 export class ConfigLoader<TConfig extends object, TResolved extends object>
@@ -314,10 +306,10 @@ export class ConfigLoader<TConfig extends object, TResolved extends object>
     cwd: string;
     isProjectTrusted(): boolean;
   }): Promise<void> {
+    const projectRoot = findProjectRoot(ctx.cwd);
     this.localConfig = null;
     this.localPath = this.hasScope("local")
-      ? (findLocalConfigPath(this.extensionName, ctx.cwd) ??
-        resolve(ctx.cwd, `.pi/extensions/${this.extensionName}.json`))
+      ? resolve(projectRoot, `.pi/extensions/${this.extensionName}.json`)
       : null;
     this.projectState = ctx.isProjectTrusted() ? "trusted" : "untrusted";
     if (this.localPath && this.projectState === "trusted") {

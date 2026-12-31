@@ -18,6 +18,7 @@ import { dirname, resolve } from "node:path";
 import {
   type ExtensionAPI,
   getAgentDir,
+  ProjectTrustStore,
 } from "@earendil-works/pi-coding-agent";
 import type { Scope } from "../types";
 import {
@@ -311,7 +312,8 @@ export class ConfigLoader<TConfig extends object, TResolved extends object>
     this.localPath = this.hasScope("local")
       ? resolve(projectRoot, `.pi/extensions/${this.extensionName}.json`)
       : null;
-    this.projectState = ctx.isProjectTrusted() ? "trusted" : "untrusted";
+    const untrustedFolder = this.findUntrustedFolder(projectRoot, ctx);
+    this.projectState = untrustedFolder === null ? "trusted" : "untrusted";
     if (this.localPath && this.projectState === "trusted") {
       this.localConfig = await this.readFile(this.localPath);
     }
@@ -321,7 +323,7 @@ export class ConfigLoader<TConfig extends object, TResolved extends object>
       existsSync(this.localPath)
     ) {
       this.pendingMessages.push(
-        `Ignored ${this.localPath}: project not trusted. Use /trust and restart Pi to apply it.`,
+        `Ignored ${this.localPath}: project not trusted. Use /trust in ${untrustedFolder} and restart Pi to apply it.`,
       );
     }
     if (this.localConfig && this.localPath) {
@@ -332,6 +334,26 @@ export class ConfigLoader<TConfig extends object, TResolved extends object>
     }
 
     this.resolved = this.merge();
+  }
+
+  private findUntrustedFolder(
+    projectRoot: string,
+    ctx: { cwd: string; isProjectTrusted(): boolean },
+  ): string | null {
+    const cwd = resolve(ctx.cwd);
+    if (projectRoot === cwd) return ctx.isProjectTrusted() ? null : cwd;
+
+    try {
+      const trustStore = new ProjectTrustStore(getAgentDir());
+      if (trustStore.get(projectRoot) !== true) return projectRoot;
+      if (trustStore.get(cwd) === false) return cwd;
+    } catch (error) {
+      this.pendingMessages.push(
+        `[settings] Failed to read trust decisions: ${error}`,
+      );
+      return projectRoot;
+    }
+    return ctx.isProjectTrusted() ? null : cwd;
   }
 
   getProjectState(): ProjectState {

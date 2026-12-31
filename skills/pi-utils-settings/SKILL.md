@@ -45,7 +45,7 @@ bindProjectConfig(pi, configLoader);
 const config = configLoader.getConfig();
 ```
 
-Bind immediately after loading, before other `session_start` handlers. Project settings load only when `ctx.isProjectTrusted()` is true, using `ctx.cwd`. Untrusted files are ignored without reading or writing them; Local settings cannot be edited or saved. Use `/trust` and restart Pi to apply them. Without binding, project state stays `"pending"`.
+Bind immediately after loading, before other `session_start` handlers. Trust follows Pi: `ctx.isProjectTrusted()` for settings in `ctx.cwd`, Pi's saved trust decisions for settings in a parent folder. Untrusted files are ignored without reading or writing them; Local settings cannot be edited or saved. Use `/trust` in the folder with the settings and restart Pi to apply them. Without binding, project state stays `"pending"`.
 
 ### 2. Register settings command
 

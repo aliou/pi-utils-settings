@@ -293,7 +293,7 @@ export class SettingsPanel<TConfig extends object, TResolved extends object>
       path
         ? `Settings in ${path} are ignored.`
         : "Project settings are ignored.",
-      "Use /trust and restart Pi to apply them.",
+      "Use /trust in that project folder and restart Pi to apply them.",
     ];
   }
 

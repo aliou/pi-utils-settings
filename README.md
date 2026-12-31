@@ -51,9 +51,11 @@ pi.on("session_start", () => {
 });
 ```
 
-`load()` loads defaults and global config and resets project state to `"pending"`. Call `bindProjectConfig(pi, configLoader)` immediately afterwards, before registering other `session_start` handlers. It calls `loadProject(ctx)` using `ctx.cwd` and `ctx.isProjectTrusted()`. Trusted project config is merged and migrated; untrusted config is ignored without reading or writing it. Memory overrides survive `loadProject()`.
+`load()` loads defaults and global config and resets project state to `"pending"`. Call `bindProjectConfig(pi, configLoader)` immediately afterwards, before registering other `session_start` handlers. It calls `loadProject(ctx)`. Trusted project config is merged and migrated; untrusted config is ignored without reading or writing it. Memory overrides survive `loadProject()`.
 
-`getProjectState()` returns `"pending"`, `"trusted"`, or `"untrusted"`. Local saves require `"trusted"`. The Local tab stays visible but cannot be edited until trusted. Use `/trust` and restart Pi to apply project settings. Ignored files produce a `drainMessages()` notice.
+Trust follows Pi: `ctx.isProjectTrusted()` decides for settings in `ctx.cwd`, and Pi's saved trust decisions decide for settings in a parent folder. `--approve`, session-only trust, and `defaultProjectTrust: "always"` do not trust parent folders.
+
+`getProjectState()` returns `"pending"`, `"trusted"`, or `"untrusted"`. Local saves require `"trusted"`. The Local tab stays visible but cannot be edited until trusted. Use `/trust` in the folder with the settings and restart Pi to apply them. Ignored files produce a `drainMessages()` notice.
 
 #### Versioned migrations
 

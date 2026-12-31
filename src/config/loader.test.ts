@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -6,7 +7,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { ProjectTrustStore } from "@earendil-works/pi-coding-agent";
 import { assert, test as baseTest, describe, expect, vi } from "vitest";
 import {
   bindProjectConfig,
@@ -67,9 +69,10 @@ const test = baseTest.extend<{
 // Mock getAgentDir to return our fixture-provided testDir
 let currentTestDir = "";
 
-vi.mock("@earendil-works/pi-coding-agent", () => ({
-  getAgentDir: () => currentTestDir,
-}));
+vi.mock(import("@earendil-works/pi-coding-agent"), async (importOriginal) => {
+  const original = await importOriginal();
+  return { ...original, getAgentDir: () => currentTestDir };
+});
 
 // --- Tests ---
 
@@ -1129,7 +1132,7 @@ describe("ConfigLoader project trust", () => {
     expect(run).not.toHaveBeenCalled();
     expect(readFileSync(path, "utf-8")).toBe(original);
     expect(loader.drainMessages()).toEqual([
-      `Ignored ${path}: project not trusted. Use /trust and restart Pi to apply it.`,
+      `Ignored ${path}: project not trusted. Use /trust in ${testDir} and restart Pi to apply it.`,
     ]);
     await expect(loader.save("local", {})).rejects.toThrow("not trusted");
 
@@ -1224,6 +1227,161 @@ describe("ConfigLoader project trust", () => {
     expect(loader.getRawConfig("local")).toBeNull();
     expect(loader.getConfig()).toEqual(DEFAULTS);
     expect(loader.drainMessages()).toEqual([]);
+  });
+});
+
+describe("ConfigLoader parent folder trust", () => {
+  const name = "test-parent";
+  const original = '{"foo":"parent"}';
+
+  function createParentProject(testDir: string) {
+    currentTestDir = testDir;
+    const root = join(testDir, "workspace", "repo");
+    const cwd = join(root, "packages", "app");
+    const path = join(root, ".pi", "extensions", `${name}.json`);
+    mkdirSync(cwd, { recursive: true });
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, original);
+    return { root, cwd, path, trustStore: new ProjectTrustStore(testDir) };
+  }
+
+  async function loadFrom(cwd: string, isTrusted = true) {
+    const loader = new ConfigLoader<TestConfig, TestResolved>(name, DEFAULTS, {
+      migrations: [
+        { name: "populate", version: 1, run: (c) => ({ ...c, bar: 7 }) },
+      ],
+    });
+    await loader.load();
+    await loader.loadProject({ cwd, isProjectTrusted: () => isTrusted });
+    return loader;
+  }
+
+  async function expectIgnored(
+    loader: ConfigLoader<TestConfig, TestResolved>,
+    path: string,
+  ) {
+    expect(loader.getProjectState()).toBe("untrusted");
+    expect(loader.getConfig()).toEqual(DEFAULTS);
+    await expect(loader.save("local", { foo: "saved" })).rejects.toThrow(
+      "not trusted",
+    );
+    expect(readFileSync(path, "utf-8")).toBe(original);
+  }
+
+  test("ignores parent config without a saved decision", async ({
+    testDir,
+  }) => {
+    const { root, cwd, path } = createParentProject(testDir);
+
+    const loader = await loadFrom(cwd);
+
+    await expectIgnored(loader, path);
+    expect(loader.drainMessages()).toEqual([
+      `Ignored ${path}: project not trusted. Use /trust in ${root} and restart Pi to apply it.`,
+    ]);
+  });
+
+  test.for([
+    { covering: "the parent folder", levelsAbove: "." },
+    { covering: "a folder above it", levelsAbove: ".." },
+  ])(
+    "applies and saves parent config when $covering is trusted",
+    async ({ levelsAbove }, { testDir }) => {
+      const { root, cwd, path, trustStore } = createParentProject(testDir);
+      trustStore.set(join(root, levelsAbove), true);
+
+      const loader = await loadFrom(cwd);
+
+      expect(loader.getProjectState()).toBe("trusted");
+      expect(loader.getConfig()).toEqual({
+        ...DEFAULTS,
+        foo: "parent",
+        bar: 7,
+        version: 1,
+      });
+      expect(loader.drainMessages()).toEqual([]);
+      await loader.save("local", { foo: "saved" });
+      expect(JSON.parse(readFileSync(path, "utf-8"))).toEqual({ foo: "saved" });
+    },
+  );
+
+  test("ignores parent config when only the starting folder is trusted", async ({
+    testDir,
+  }) => {
+    const { cwd, path, trustStore } = createParentProject(testDir);
+    trustStore.set(cwd, true);
+
+    const loader = await loadFrom(cwd);
+
+    await expectIgnored(loader, path);
+  });
+
+  test("ignores parent config when its folder is declined below a trusted one", async ({
+    testDir,
+  }) => {
+    const { root, cwd, path, trustStore } = createParentProject(testDir);
+    trustStore.set(dirname(root), true);
+    trustStore.set(root, false);
+
+    const loader = await loadFrom(cwd);
+
+    await expectIgnored(loader, path);
+  });
+
+  test("ignores trusted parent config when a nearer folder is declined", async ({
+    testDir,
+  }) => {
+    const { root, cwd, path, trustStore } = createParentProject(testDir);
+    trustStore.set(root, true);
+    trustStore.set(dirname(cwd), false);
+
+    const loader = await loadFrom(cwd);
+
+    await expectIgnored(loader, path);
+    expect(loader.drainMessages()).toEqual([
+      `Ignored ${path}: project not trusted. Use /trust in ${cwd} and restart Pi to apply it.`,
+    ]);
+  });
+
+  test("ignores trusted parent config when the session is not trusted", async ({
+    testDir,
+  }) => {
+    const { root, cwd, path, trustStore } = createParentProject(testDir);
+    trustStore.set(root, true);
+
+    const loader = await loadFrom(cwd, false);
+
+    await expectIgnored(loader, path);
+  });
+
+  test("ignores parent config when saved decisions cannot be read", async ({
+    testDir,
+  }) => {
+    const { cwd, path } = createParentProject(testDir);
+    writeFileSync(join(testDir, "trust.json"), "{");
+
+    const loader = await loadFrom(cwd);
+
+    await expectIgnored(loader, path);
+    expect(loader.drainMessages()).toEqual([
+      expect.stringContaining("[settings] Failed to read trust decisions"),
+      expect.stringContaining("project not trusted"),
+    ]);
+  });
+
+  test("does not create config in an untrusted parent folder", async ({
+    testDir,
+  }) => {
+    const { cwd, path } = createParentProject(testDir);
+    rmSync(path);
+
+    const loader = await loadFrom(cwd);
+
+    expect(loader.drainMessages()).toEqual([]);
+    await expect(loader.save("local", { foo: "saved" })).rejects.toThrow(
+      "not trusted",
+    );
+    expect(existsSync(path)).toBe(false);
   });
 });
 

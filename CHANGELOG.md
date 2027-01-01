@@ -1,5 +1,11 @@
 # @aliou/pi-utils-settings
 
+## 0.24.5
+
+### Patch Changes
+
+- bbdbde3: Follow Pi's saved trust decisions for project settings found in a parent folder.
+
 ## 0.24.4
 
 ### Patch Changes
